@@ -496,6 +496,20 @@ def build_index(project_name, rubrics, profiles, submissions_dir, output_path):
         "submissions": submissions,
     }
 
+    # generated_at records when the content last changed: an index whose
+    # content is unchanged is left as it was, so a nightly run that grades
+    # nothing new commits nothing (and redeploys nothing).
+    try:
+        with open(output_path) as f:
+            previous = json.load(f)
+    except (OSError, ValueError):
+        previous = None
+    current = json.loads(json.dumps(index))   # as it would read back from disk
+    if isinstance(previous, dict) and {k: v for k, v in previous.items() if k != "generated_at"} == \
+            {k: v for k, v in current.items() if k != "generated_at"}:
+        print(f"Index unchanged ({len(submissions)} submissions)")
+        return submissions
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, "w") as f:
         json.dump(index, f, indent=2)

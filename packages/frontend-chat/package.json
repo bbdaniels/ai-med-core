@@ -28,6 +28,7 @@
     "enketo-core": "^9.0.1",
     "enketo-transformer": "^4.2.0",
     "marked": "^17.0.5",
-    "pdfjs-dist": "^4.10.38"
+    "pdfjs-dist": "^4.10.38",
+    "xslt-polyfill": "^1.0.39"
   }
 }

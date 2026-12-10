@@ -71,7 +71,7 @@ A talk project that sets `"rememberConversation": {"days": N}` (1 to 30; `projec
 Native browser-side XForm rendering (no Kobo iframe):
 
 1. Backend serves XForm XML via `/api/enketo-xform` (cached)
-2. `enketo-transformer/web` transforms XML → HTML + model (browser XSLT, zero native deps)
+2. `enketo-transformer/web` transforms XML → HTML + model with XSLT, on Google's `xslt-polyfill` (libxslt in WebAssembly), never the browser's own `XSLTProcessor`: Chrome removed it in Chrome 158 (2026-11-17), and the form failed with "is not a constructor". `loadTransform()` in `NativeKoboForm.tsx` imports the polyfill, awaits `xsltPolyfillReady()`, and only then imports the transformer, which reads `XSLTProcessor` once when its module evaluates; so neither may become a static import. Both load as separate chunks on the first form.
 3. `enketo-core` renders form with skip logic, validation, widgets
 4. Prefill values injected into model XML and passed as `instanceStr` to `form.init()`
 5. Submission proxied through `/api/enketo-submit`

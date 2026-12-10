@@ -1,13 +1,41 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import $ from 'jquery';
 import { Form } from 'enketo-core';
-import { transform } from 'enketo-transformer/web';
 import { api, apiFetch } from '../api-base';
 import './enketo-form.css';
 
 // Make jQuery global for enketo-core internals
 (window as any).jQuery = $;
 (window as any).$ = $;
+
+// =====================================================================
+// XForm → HTML transform, on a bundled XSLT engine
+//
+// enketo-transformer/web runs the XForm through XSLT with the browser's
+// XSLTProcessor, which it reads once, when its module evaluates. Chrome
+// removed XSLTProcessor in Chrome 158 (2026-11-17), and the form failed
+// with "is not a constructor" (the minified XSLTProcessor). So every
+// browser now uses the same engine: Google's xslt-polyfill (libxslt
+// compiled to WebAssembly) replaces window.XSLTProcessor unconditionally,
+// and enketo-transformer/web is imported only after it has, which is why
+// both are dynamic imports. Loaded once, on the first form, so students
+// who never open the form never download it.
+// =====================================================================
+
+type Transform = typeof import('enketo-transformer/web').transform;
+let transformLoader: Promise<Transform> | null = null;
+
+function loadTransform(): Promise<Transform> {
+  transformLoader ??= (async () => {
+    await import('xslt-polyfill');
+    await (window as any).xsltPolyfillReady();
+    const { transform } = await import('enketo-transformer/web');
+    return transform;
+  })();
+  // A failed load (a network error fetching the chunk) may be retried.
+  transformLoader.catch(() => { transformLoader = null; });
+  return transformLoader;
+}
 
 // =====================================================================
 // Drag-drop allocation widget
@@ -271,7 +299,8 @@ export default function NativeKoboForm({
       if (!xmlResp.ok) throw new Error('Failed to fetch form definition');
       const xformXml = await xmlResp.text();
 
-      // 2. Transform XForm → HTML + model via browser-native XSLT
+      // 2. Transform XForm → HTML + model on the bundled XSLT engine
+      const transform = await loadTransform();
       const transformed = await transform({ xform: xformXml });
       if (gen !== initGenRef.current) { console.log(`[Enketo] gen=${gen} aborted after transform`); return; }
 
